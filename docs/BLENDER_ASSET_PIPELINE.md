@@ -12,15 +12,15 @@ The script supports `.blend`, `.obj`, `.fbx`, `.gltf`, and `.glb` input. It rese
 
 A temporary cube source was converted successfully to a valid glTF binary v2 file. Temporary test output is not part of the repository.
 
-## T-shirt in use
+## Tops and outerwear in use
 
-The Preview page uses "Basic T-Shirt" by MadeByYeshe (see `ASSET_AUDIT.md`). It does not need Blender:
+Every top and outer layer is reshaped from "Basic T-Shirt" by MadeByYeshe (see `ASSET_AUDIT.md`). It does not need Blender:
 
 ```sh
-npx tsx scripts/asset-pipeline/build-basic-tshirt.mjs
+npx tsx scripts/asset-pipeline/build-tops.mjs [variant ...]
 ```
 
-The script scales the source mesh to the mannequin, lowers the sleeves, and pushes the cloth outside the body and trousers. Run it again after changing `mannequin.ts` or `trousers.ts`.
+The script scales the source mesh to the mannequin, lowers and lengthens the sleeves, adjusts the hem, opens the front of jackets and coats, and pushes the cloth outside the body and trousers. Run it again after changing `mannequin.ts` or `trousers.ts`.
 
 ## Earlier T-shirt candidate, not used
 

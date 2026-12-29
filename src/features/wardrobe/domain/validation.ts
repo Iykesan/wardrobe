@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GARMENT_TEMPLATE_IDS } from "@/shared/types/wardrobe";
 import { isValidDateOnly } from "@/shared/lib/dates";
 
 const id = z.string().min(1);
@@ -12,7 +13,7 @@ const item = z.object({
   visualKey: optionalText, color: optionalText, fit: optionalText,
   season: optionalText, notes: optionalText,
   representation: z.object({
-    templateId: z.enum(["wardrope.tshirt", "wardrope.trousers", "wardrope.oversized-tshirt", "wardrope.hoodie", "wardrope.jeans", "wardrope.wide-leg-pants", "wardrope.shorts", "wardrope.sneakers"]),
+    templateId: z.enum(GARMENT_TEMPLATE_IDS),
     fidelity: z.enum(["generic-template", "customized-template", "item-specific"]),
     color: optionalText,
   }).optional(),

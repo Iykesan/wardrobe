@@ -1,7 +1,4 @@
 import * as THREE from "three";
-import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
-
-export const TSHIRT_MODEL_URL = "/models/basic-tshirt.glb";
 
 type Ring = { y: number; width: number; depth: number };
 
@@ -101,18 +98,6 @@ function garmentMaterial() {
   return new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82, metalness: 0, side: THREE.DoubleSide });
 }
 
-/** Loads the fitted model. It is authored in mannequin units, so it needs no transform. */
-export async function loadTShirt() {
-  const { scene } = await new GLTFLoader().loadAsync(TSHIRT_MODEL_URL);
-  scene.traverse((object) => {
-    if (object instanceof THREE.Mesh) {
-      object.castShadow = true;
-      object.receiveShadow = true;
-    }
-  });
-  return scene;
-}
-
 /** Procedural stand-in, shown only when the model cannot be loaded. */
 export function createTShirt() {
   const garment = new THREE.Group();
@@ -154,18 +139,4 @@ export function createTShirt() {
   garment.userData.material = "white-cotton";
   garment.userData.source = "original-authored-connected-garment-surface";
   return garment;
-}
-
-export function disposeTShirt(garment: THREE.Object3D) {
-  const materials = new Set<THREE.Material>();
-  garment.traverse((object) => {
-    if (object instanceof THREE.Mesh) {
-      object.geometry.dispose();
-      (Array.isArray(object.material) ? object.material : [object.material]).forEach((material) => materials.add(material));
-    }
-  });
-  materials.forEach((material) => {
-    if (material instanceof THREE.MeshStandardMaterial) material.normalMap?.dispose();
-    material.dispose();
-  });
 }

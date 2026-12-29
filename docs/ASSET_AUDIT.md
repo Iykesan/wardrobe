@@ -4,13 +4,18 @@
 
 | Template | Asset | License/source | Status |
 |---|---|---|---|
-| Regular T-shirt | `basic-tshirt-madebyyeshe@1.0.0` | ["Basic T-Shirt"](https://sketchfab.com/3d-models/basic-t-shirt-71bdf5940b5d41b8b46628a615e9b0ed) by MadeByYeshe, CC BY 4.0: commercial use and changes allowed, credit required (shown on the Preview page and in `public/models/basic-tshirt.license.txt`) | Runtime-ready GLB, `public/models/basic-tshirt.glb`: 4,223 vertices, one 1024 px normal map, 350 KiB. Source in `assets/basic_t-shirt/` |
-| Regular T-shirt fallback | `createTShirt()` | Original project geometry in `src/features/preview/garments/tshirt.ts` | Shown only if the GLB fails to load |
-| Basic trousers | `wardrope-authored-trousers@1.0.0` | Original project geometry in `src/features/preview/garments/trousers.ts` | Runtime-ready procedural template |
+| T-shirt, oversized T-shirt, long-sleeve top, hoodie, jacket, coat | `public/models/*.glb`, plus the shared `basic-tshirt-normal.jpg` | All reshaped from ["Basic T-Shirt"](https://sketchfab.com/3d-models/basic-t-shirt-71bdf5940b5d41b8b46628a615e9b0ed) by MadeByYeshe, CC BY 4.0: commercial use and changes allowed, credit required (shown on the Preview page and in `public/models/basic-tshirt.license.txt`) | Runtime-ready, 175 to 465 KiB each, downloaded when first worn. Source in `assets/basic_t-shirt/` |
+| Trousers, jeans, wide-leg pants, shorts, skirt | `trousers.ts` | Original project geometry | Runtime-ready |
+| Sneakers, boots, flats, sandals | `shoes.ts` | Original project geometry | Runtime-ready |
+| T-shirt fallback | `tshirt.ts` | Original project geometry | Shown only if the T-shirt model fails to load |
+
+The list of shapes is `src/features/preview/garments/manifest.ts`. `match.ts` picks one for each wardrobe item.
 
 These are reusable templates, not exact reconstructions of owned garments.
 
-## Unapproved planned assets
+## Earlier search for external models
+
+Jeans and sneakers were later made in code, so these are no longer needed.
 
 The first reusable library milestone also calls for straight-leg jeans and low-top sneakers. No suitable redistributable candidates were approved during the audit:
 

@@ -142,7 +142,7 @@ Store fixture definitions alongside executable tests when implemented. Device li
 
 ## Existing automated evidence
 
-Phase 3 now includes a separate static white T-shirt garment from a licensed model fitted to the mannequin, with a matte cotton-like material, rotation with the mannequin, and show/hide control. Front, side, and back Chromium screenshots were reviewed. No cloth physics, uploads, or real-world fit claim are included.
+The Preview page now lets the user choose tops, bottoms, shoes and outerwear from the wardrobe and see them on the mannequin. Its T-shirt comes from a licensed model fitted to the mannequin, with a matte cotton-like material and turns with the mannequin. Front, side, and back Chromium screenshots were reviewed. No cloth physics, uploads, or real-world fit claim are included.
 
 Run existing checks with `npm run check` and `npm run test:e2e`. The browser command builds and starts the production app on its isolated test port. Install its browser with `npx playwright install chromium` first. Documentation-only changes do not require rerunning the application suite.
 
