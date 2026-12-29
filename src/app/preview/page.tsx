@@ -11,9 +11,9 @@ export default function PreviewPage() {
           Preview a simple outfit silhouette
         </h1>
         <p className="max-w-2xl text-base leading-7 text-muted">
-          This desktop-first prototype uses lightweight procedural shapes to explore
-          color, silhouette, and viewing angles. It does not load external models
-          or claim accurate sizing, construction, or fit.
+          This desktop-first prototype shows a T-shirt and trousers shaped to one
+          mannequin, so you can compare colors and viewing angles. It does not
+          predict sizing, construction, or real-world fit.
         </p>
       </header>
       <PreviewStudio />

@@ -33,9 +33,9 @@ const UNAVAILABLE_SOURCE = "docs/ASSET_AUDIT.md";
 
 export const TSHIRT_MANIFEST: GarmentManifest = {
   id: "wardrope.tshirt", family: "tshirt", version: 1, label: "Regular T-shirt",
-  assetType: "procedural", source: "src/features/preview/garments/tshirt.ts", license: "Original project geometry",
+  assetType: "gltf", source: "https://sketchfab.com/3d-models/basic-t-shirt-71bdf5940b5d41b8b46628a615e9b0ed", license: "CC BY 4.0, MadeByYeshe",
   avatarModel: "wardrope-fashion-mannequin-v1", supportedViews: VIEWS, fidelity: "generic-template", loadingBudgetMs: 3000,
-  availability: "ready", assetId: "wardrope-authored-tshirt", assetVersion: "1.0.0", layer: "base-top",
+  availability: "ready", assetId: "basic-tshirt-madebyyeshe", assetVersion: "1.0.0", layer: "base-top",
 };
 
 export const TROUSERS_MANIFEST: GarmentManifest = {

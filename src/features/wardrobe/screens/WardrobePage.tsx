@@ -242,7 +242,7 @@ export default function WardrobePage() {
             <div className="flex items-center gap-2 text-sm text-muted">
               <Search size={16} />
               <input
-                className="min-w-[220px] bg-transparent text-sm text-ink focus:outline-none"
+                className="w-full min-w-0 sm:min-w-[220px] bg-transparent text-sm text-ink focus:outline-none"
                 placeholder="Search items, colors, notes"
                 value={searchQuery}
                 onChange={(event) => setSearchQuery(event.target.value)}

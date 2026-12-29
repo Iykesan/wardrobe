@@ -16,11 +16,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className="antialiased">
-        <div className="min-h-screen px-6 py-6">
-          <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1400px] gap-6">
+        <div className="min-h-screen px-3 py-3 lg:px-6 lg:py-6">
+          <div className="mx-auto flex min-h-[calc(100vh-3rem)] w-full max-w-[1400px] flex-col gap-3 lg:flex-row lg:gap-6">
             <Sidebar />
-            <div className="flex min-h-[calc(100vh-3rem)] flex-1 flex-col">
-              <div className="flex-1 rounded-[var(--radius-card)] border border-border bg-canvas/90 p-8 shadow-[var(--shadow-soft)] backdrop-blur-sm">
+            <div className="flex min-w-0 flex-1 flex-col lg:min-h-[calc(100vh-3rem)]">
+              <div className="flex-1 rounded-[var(--radius-card)] border border-border bg-canvas/90 p-4 sm:p-6 lg:p-8 shadow-[var(--shadow-soft)] backdrop-blur-sm">
                 {children}
               </div>
             </div>

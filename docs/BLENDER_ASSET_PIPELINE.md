@@ -12,7 +12,17 @@ The script supports `.blend`, `.obj`, `.fbx`, `.gltf`, and `.glb` input. It rese
 
 A temporary cube source was converted successfully to a valid glTF binary v2 file. Temporary test output is not part of the repository.
 
-## Current T-shirt blocker
+## T-shirt in use
+
+The Preview page uses "Basic T-Shirt" by MadeByYeshe (see `ASSET_AUDIT.md`). It does not need Blender:
+
+```sh
+npx tsx scripts/asset-pipeline/build-basic-tshirt.mjs
+```
+
+The script scales the source mesh to the mannequin, lowers the sleeves, and pushes the cloth outside the body and trousers. Run it again after changing `mannequin.ts` or `trousers.ts`.
+
+## Earlier T-shirt candidate, not used
 
 The verified candidate is [Sketchfab T Shirt](https://sketchfab.com/3d-models/t-shirt-c1a3e5eb9b5445f4b7d4be82f1127eba), model `c1a3e5eb9b5445f4b7d4be82f1127eba`, by `funlab117`. The official API reports downloadable GLB/GLTF, CC BY 4.0, commercial use allowed with attribution, 120,973 vertices, and 237,938 faces.
 
