@@ -4,10 +4,11 @@
 
 | Template | Asset | License/source | Status |
 |---|---|---|---|
-| Regular T-shirt | `wardrope-authored-tshirt@1.0.0` | Original project geometry in `src/features/preview/garments/tshirt.ts` | Runtime-ready procedural template |
+| Regular T-shirt | `basic-tshirt-madebyyeshe@1.0.0` | ["Basic T-Shirt"](https://sketchfab.com/3d-models/basic-t-shirt-71bdf5940b5d41b8b46628a615e9b0ed) by MadeByYeshe, CC BY 4.0: commercial use and changes allowed, credit required (shown on the Preview page and in `public/models/basic-tshirt.license.txt`) | Runtime-ready GLB, `public/models/basic-tshirt.glb`: 4,223 vertices, one 1024 px normal map, 350 KiB. Source in `assets/basic_t-shirt/` |
+| Regular T-shirt fallback | `createTShirt()` | Original project geometry in `src/features/preview/garments/tshirt.ts` | Shown only if the GLB fails to load |
 | Basic trousers | `wardrope-authored-trousers@1.0.0` | Original project geometry in `src/features/preview/garments/trousers.ts` | Runtime-ready procedural template |
 
-These are reusable project-authored templates, not exact reconstructions of owned garments.
+These are reusable templates, not exact reconstructions of owned garments.
 
 ## Unapproved planned assets
 

@@ -115,3 +115,10 @@ Starting checkpoint: `776abb4`, clean working tree. Added `src/features/preview/
 
 - Add explicit garment disposal/compatibility tests and update roadmap evidence.
 - Outfit preview, avatar profiles, asset uploads, accounts, AI reconstruction, and cloth physics remain intentionally out of scope for this session.
+
+## 2026-12-29 — fitted clothes, phone layout and button text
+
+- The Preview page now wears the licensed "Basic T-Shirt" model, fitted offline by `scripts/asset-pipeline/build-basic-tshirt.mjs`. The procedural shirt remains only as a loading fallback.
+- Trousers were rebuilt from the mannequin's leg and hip measurements, and now turn with the front/side/back views.
+- The layout stacks below the `lg` breakpoint, and the button reset moved into Tailwind's base layer so button colors and sizes apply.
+- Verification: `npm run check` passed lint, TypeScript and 46 unit/store tests; `npm run test:e2e` passed 43 Chromium tests. Front, side and back screenshots were reviewed. Real phones and other browsers were not tested.

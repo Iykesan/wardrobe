@@ -193,6 +193,79 @@ test("preview displays a saved top and trousers outfit without changing inventor
   await expect(page.getByText("Preview note:", { exact: false })).not.toBeVisible();
   expect(await savedState(page)).toEqual(before);
 });
+
+// Width in pixels of the strongly blue area, which is only the trousers.
+async function blueWidth(page: Page) {
+  const image = (await page.locator("canvas").screenshot()).toString("base64");
+  return page.evaluate(async (data) => {
+    const bitmap = await createImageBitmap(await (await fetch(`data:image/png;base64,${data}`)).blob());
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext("2d")!;
+    context.drawImage(bitmap, 0, 0);
+    const { data: pixels } = context.getImageData(0, 0, bitmap.width, bitmap.height);
+    let min = Infinity;
+    let max = -Infinity;
+    for (let i = 0; i < pixels.length; i += 4) {
+      if (pixels[i + 2] > 90 && pixels[i] < 60 && pixels[i + 1] < 90) {
+        const x = (i / 4) % bitmap.width;
+        min = Math.min(min, x);
+        max = Math.max(max, x);
+      }
+    }
+    return max - min;
+  }, image);
+}
+
+test("trousers turn with the mannequin", async ({ page }) => {
+  await setup(page);
+  await addRepresentedItem(page, "Blue trousers");
+  await page.getByRole("button", { name: "Edit", exact: true }).click();
+  await page.getByRole("button", { name: "Add", exact: true }).click();
+  await page.getByLabel("3D template").selectOption("wardrope.trousers");
+  await page.getByLabel("Preview color").fill("#0000ff");
+  await page.getByRole("button", { name: "Save changes", exact: true }).click();
+  await page.getByRole("link", { name: "Outfits", exact: true }).click();
+  await page.getByRole("button", { name: "Create outfit", exact: true }).click();
+  await page.getByLabel("Outfit name (optional)").fill("Blue look");
+  await page.getByRole("button", { name: "Blue trousers", exact: true }).click();
+  await page.getByRole("button", { name: "Create outfit", exact: true }).last().click();
+  await expect(page.getByRole("heading", { name: "Blue look" })).toBeVisible();
+  await page.getByRole("link", { name: "Preview", exact: true }).click();
+  await page.getByLabel("Saved outfit preview").selectOption({ label: "Blue look" });
+  const front = await blueWidth(page);
+  expect(front).toBeGreaterThan(50);
+  await page.getByRole("button", { name: "side", exact: true }).click();
+  await expect(page.locator("canvas")).toHaveAttribute("data-view", "side");
+  expect(await blueWidth(page)).toBeLessThan(front * 0.85);
+});
+
+test("preview wears the T-shirt model and credits its author", async ({ page }) => {
+  await page.goto("/preview");
+  await expect(page.locator("canvas")).toHaveAttribute("data-shirt", "model");
+  await expect(page.getByRole("link", { name: "MadeByYeshe" })).toBeVisible();
+});
+
+test("preview falls back to a simple shirt when the model cannot be loaded", async ({ page }) => {
+  await page.route("**/models/**", (route) => route.abort());
+  await page.goto("/preview");
+  await expect(page.locator("canvas")).toHaveAttribute("data-shirt", "fallback");
+  await expect(page.getByText("The T-shirt model could not be loaded", { exact: false })).toBeVisible();
+});
+
+test("every page fits a phone screen", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 740 });
+  await setup(page);
+  await addItem(page, "Phone shirt");
+  for (const path of ["/wardrobe", "/outfits", "/plan", "/setup", "/preview"]) {
+    await page.goto(path);
+    await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), path).toBeLessThanOrEqual(360);
+  }
+});
+
+test("primary buttons use white text", async ({ page }) => {
+  await setup(page);
+  await expect(page.getByRole("button", { name: "Add item", exact: true })).toHaveCSS("color", "rgb(255, 255, 255)");
+});
 test("preview mannequin renders front, side and back with a static T-shirt", async ({ page }, testInfo) => {
   await setup(page);
   const before = await savedState(page);

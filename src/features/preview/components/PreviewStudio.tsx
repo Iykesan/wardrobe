@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import * as THREE from "three";
 import { createMannequin, disposeMannequin } from "../mannequin";
-import { createTShirt, disposeTShirt } from "../garments/tshirt";
+import { createTShirt, disposeTShirt, loadTShirt } from "../garments/tshirt";
 import { createTrousers, disposeTrousers } from "../garments/trousers";
 import { resolveOutfitPreview } from "../outfit-preview";
 import { TSHIRT_MANIFEST, isManifestCompatible } from "../garments/manifest";
@@ -12,7 +12,8 @@ import { useWardrobe } from "@/features/wardrobe/hooks/useWardrobe";
 type View = "front" | "side" | "back";
 const angles = { front: 0, side: Math.PI / 2, back: Math.PI };
 
-type SceneState = { model: THREE.Group; shirt: THREE.Group; trousers: THREE.Group; camera: THREE.OrthographicCamera; render: () => void };
+type ShirtStatus = "loading" | "model" | "fallback";
+type SceneState = { figure: THREE.Group; shirt: THREE.Group; trousers: THREE.Group; camera: THREE.OrthographicCamera; render: () => void };
 const CAMERA_DEFAULT = { azimuth: 0, elevation: 0.04, zoom: 1 };
 const ELEVATION_LIMIT = 0.65;
 const ZOOM_MIN = 0.75;
@@ -24,6 +25,7 @@ export default function PreviewStudio() {
   const [view, setView] = useState<View>("front");
   const [shirtVisible, setShirtVisible] = useState(true);
   const [failed, setFailed] = useState(false);
+  const [shirtStatus, setShirtStatus] = useState<ShirtStatus>("loading");
   const { items, outfits, isHydrated, initialize } = useWardrobe();
   const supportedItems = items.filter((item) => item.representation?.templateId === TSHIRT_MANIFEST.id);
   const [selectedItemId, setSelectedItemId] = useState("");
@@ -49,7 +51,7 @@ export default function PreviewStudio() {
     }
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color("#cbd2d5");
@@ -77,12 +79,15 @@ export default function PreviewStudio() {
     scene.add(floor);
 
     const model = createMannequin();
-    const shirt = createTShirt();
+    const shirt = new THREE.Group();
     const trousers = createTrousers();
     if (!isManifestCompatible(TSHIRT_MANIFEST, "wardrope-fashion-mannequin-v1")) {
       throw new Error("The T-shirt is not compatible with this mannequin.");
     }
-    scene.add(model, shirt, trousers);
+    // Everything worn turns with the mannequin, so presets rotate one group.
+    const figure = new THREE.Group();
+    figure.add(model, shirt, trousers);
+    scene.add(figure);
     const render = () => {
       renderer.render(scene, camera);
       canvas.dataset.rendered = "true";
@@ -91,7 +96,7 @@ export default function PreviewStudio() {
       canvas.dataset.cameraElevation = camera.position.y.toFixed(3);
       canvas.dataset.cameraZoom = camera.zoom.toFixed(3);
     };
-    sceneRef.current = { model, shirt, trousers, camera, render };
+    sceneRef.current = { figure, shirt, trousers, camera, render };
     const resize = () => {
       const aspect = canvas.clientWidth / canvas.clientHeight;
       const halfHeight = Math.max(3.95, 1.98 / aspect);
@@ -106,7 +111,21 @@ export default function PreviewStudio() {
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
+    let disposed = false;
+    const wearShirt = (garment: THREE.Object3D, status: ShirtStatus) => {
+      if (disposed) {
+        disposeTShirt(garment);
+        return;
+      }
+      shirt.add(garment);
+      setShirtStatus(status);
+    };
+    loadTShirt().then(
+      (garment) => wearShirt(garment, "model"),
+      () => wearShirt(createTShirt(), "fallback"),
+    );
     return () => {
+      disposed = true;
       observer.disconnect();
       sceneRef.current = null;
       disposeMannequin(model);
@@ -154,13 +173,13 @@ export default function PreviewStudio() {
       }
     });
     current.render();
-  }, [items, outfits, selectedItemId, selectedOutfitId, supportedItems]);
+    if (canvasRef.current) canvasRef.current.dataset.shirt = shirtStatus;
+  }, [items, outfits, selectedItemId, selectedOutfitId, shirtStatus, supportedItems]);
 
   useEffect(() => {
     const current = sceneRef.current;
     if (!current) return;
-    current.model.rotation.y = angles[view];
-    current.shirt.rotation.y = angles[view];
+    current.figure.rotation.y = angles[view];
     current.shirt.visible = shirtVisible;
     current.render();
     if (canvasRef.current) canvasRef.current.dataset.view = view;
@@ -200,8 +219,7 @@ export default function PreviewStudio() {
     if (current) {
       // Restore the preset orientation directly so reset also works when
       // "front" is already the selected view and the effect will not re-run.
-      current.model.rotation.y = angles.front;
-      current.shirt.rotation.y = angles.front;
+      current.figure.rotation.y = angles.front;
     }
     applyCamera();
   };
@@ -304,9 +322,13 @@ export default function PreviewStudio() {
       )}
       <p aria-live="polite" className="text-sm">{view[0].toUpperCase() + view.slice(1)} view</p>
       <p id="studio-camera-help" className="text-xs text-muted">Drag to orbit, scroll to zoom. With the viewer focused, arrow keys orbit, + and - zoom, and Home resets the camera.</p>
-      <canvas ref={canvasRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onKeyDown={handleKeyDown} tabIndex={0} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - Home" aria-describedby="studio-camera-help" role="img" aria-label="Neutral fashion mannequin wearing a white T-shirt" className="h-[620px] w-full rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" />
+      <canvas ref={canvasRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onKeyDown={handleKeyDown} tabIndex={0} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - Home" aria-describedby="studio-camera-help" role="img" aria-label="Neutral fashion mannequin wearing a white T-shirt" className="h-[620px] w-full touch-pan-y rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" />
       {failed && <p role="alert">3D graphics are unavailable. Your wardrobe and planner remain usable.</p>}
-      <p className="text-xs text-muted">Approximate garment fit, not a prediction of real-world sizing or fit. The shirt is a static lightweight prototype with built-in clearance around the body.</p>
+      {shirtStatus === "fallback" && <p role="status" className="text-sm text-warning">The T-shirt model could not be loaded, so a simpler shape is shown.</p>}
+      <p className="text-xs text-muted">Approximate garment fit, not a prediction of real-world sizing or fit. The clothes are static shapes with built-in clearance around the body.</p>
+      <p className="text-xs text-muted">
+        T-shirt based on <a className="underline" href={TSHIRT_MANIFEST.source}>&ldquo;Basic T-Shirt&rdquo;</a> by <a className="underline" href="https://sketchfab.com/MadeByYeshe">MadeByYeshe</a>, licensed under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Resized and reshaped to fit the mannequin.
+      </p>
     </section>
   );
 }
