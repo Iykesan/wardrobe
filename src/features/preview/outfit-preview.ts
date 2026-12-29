@@ -1,4 +1,4 @@
-import { GARMENT_CATALOG, GARMENT_MANIFESTS } from "./garments/manifest";
+import { GARMENT_CATALOG, type GarmentSlot } from "./garments/manifest";
 
 /**
  * Pure resolution of an outfit preview from existing wardrobe records.
@@ -10,35 +10,16 @@ import { GARMENT_CATALOG, GARMENT_MANIFESTS } from "./garments/manifest";
  * issues.
  */
 
-export type GarmentSlot = "top" | "bottom" | "shoes";
+export type { GarmentSlot };
 
 /** Canonical slot order used for deterministic output. */
-export const GARMENT_SLOT_ORDER: readonly GarmentSlot[] = ["top", "bottom", "shoes"];
+export const GARMENT_SLOT_ORDER: readonly GarmentSlot[] = ["top", "bottom", "shoes", "outerwear"];
 
-/**
- * Planned template-to-slot mapping.
- *
- * These template IDs are planned garment families, not a statement that a
- * manifest exists. Support is decided separately by the caller's manifest
- * support list, so a planned template can resolve to a slot while remaining
- * unsupported until its manifest ships.
- */
-export const TEMPLATE_SLOTS: Readonly<Record<string, GarmentSlot>> = {
-  "wardrope.tshirt": "top",
-  "wardrope.oversized-tshirt": "top",
-  "wardrope.long-sleeve": "top",
-  "wardrope.hoodie": "top",
-  "wardrope.trousers": "bottom",
-  "wardrope.jeans": "bottom",
-  "wardrope.wide-leg-pants": "bottom",
-  "wardrope.shorts": "bottom",
-  "wardrope.sneakers": "shoes",
-};
+export const TEMPLATE_SLOTS: Readonly<Record<string, GarmentSlot>> =
+  Object.fromEntries(GARMENT_CATALOG.map(({ id, slot }) => [id, slot]));
 
-/** Templates that currently ship a manifest, used when the caller omits a list. */
-export const DEFAULT_SUPPORTED_TEMPLATES: readonly string[] = Object.keys(GARMENT_MANIFESTS);
-
-export const CATALOG_TEMPLATE_IDS: readonly string[] = GARMENT_CATALOG.map((manifest) => manifest.id);
+/** Templates that can be shown, used when the caller omits a list. */
+export const DEFAULT_SUPPORTED_TEMPLATES: readonly string[] = GARMENT_CATALOG.map(({ id }) => id);
 
 /**
  * Structural view of a wardrobe item. Real `WardrobeItem` records satisfy this

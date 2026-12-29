@@ -5,6 +5,8 @@ import { useForm, useWatch } from "react-hook-form";
 import Button from "@/shared/components/common/Button";
 import InputField from "@/shared/components/common/InputField";
 import Modal from "@/shared/components/common/Modal";
+import { GARMENT_CATALOG } from "@/features/preview/garments/manifest";
+import { matchGarment } from "@/features/preview/garments/match";
 import { itemSchema } from "@/shared/lib/validation";
 import type { Category, Subcategory, WardrobeItem } from "@/shared/types";
 
@@ -48,6 +50,7 @@ export default function ItemForm({
     handleSubmit,
     setError,
     setValue,
+    getValues,
     control,
     formState: { errors, isSubmitting },
   } = useForm<ItemFormValues>({
@@ -86,6 +89,13 @@ export default function ItemForm({
     },
   });
   const subcategoryRegister = register("subcategoryId");
+
+  const addShape = () => {
+    const { name, categoryId: category, subcategoryId } = getValues();
+    const match = matchGarment({ name, categoryId: category, subcategoryId }, categories, subcategories)?.id ?? "wardrope.tshirt";
+    setTemplateId(match);
+    setValue("representation", { templateId: match, fidelity: "customized-template" });
+  };
 
   const submitHandler = handleSubmit(async (values) => {
     const result = itemSchema.safeParse({
@@ -186,10 +196,10 @@ export default function ItemForm({
 
         <div className="flex items-center justify-between gap-4 rounded-xl border border-border bg-surface/60 p-4">
           <div>
-            <div className="text-sm font-semibold text-ink">3D preview template</div>
-            <p className="text-xs text-muted">Optional generic T-shirt template. This does not create another wardrobe item.</p>
+            <div className="text-sm font-semibold text-ink">Shape on the mannequin</div>
+            <p className="text-xs text-muted">Chosen from the name and category. Add one only to pick a different shape or color.</p>
           </div>
-          <Button type="button" variant="ghost" size="sm" onClick={() => setValue("representation", { templateId: "wardrope.tshirt", fidelity: "customized-template", color: "White" })}>
+          <Button type="button" variant="ghost" size="sm" onClick={addShape}>
             Add
           </Button>
         </div>
@@ -198,13 +208,10 @@ export default function ItemForm({
             <label className="flex flex-col gap-1 text-sm text-muted">
               <span className="font-medium text-ink">Template</span>
               <select aria-label="3D template" value={templateId} onChange={(event) => setTemplateId(event.target.value as NonNullable<WardrobeItem["representation"]>["templateId"])} className="rounded-xl border border-border bg-white/90 px-3 py-2 text-sm text-ink">
-              <option value="wardrope.tshirt">Regular T-shirt</option>
-              <option value="wardrope.trousers">Trousers</option>
-              <option value="wardrope.jeans">Straight-leg jeans (asset unavailable)</option>
-              <option value="wardrope.sneakers">Low-top sneakers (asset unavailable)</option>
+              {GARMENT_CATALOG.map(({ id, label }) => <option key={id} value={id}>{label}</option>)}
             </select>
             </label>
-            <InputField label="Preview color" defaultValue={initial?.representation?.color ?? "White"} {...register("representation.color" as never)} />
+            <InputField label="Preview color" placeholder="Same as the item" {...register("representation.color" as never)} />
           </div>
         )}
 

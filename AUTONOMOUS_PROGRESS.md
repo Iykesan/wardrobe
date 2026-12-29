@@ -122,3 +122,10 @@ Starting checkpoint: `776abb4`, clean working tree. Added `src/features/preview/
 - Trousers were rebuilt from the mannequin's leg and hip measurements, and now turn with the front/side/back views.
 - The layout stacks below the `lg` breakpoint, and the button reset moved into Tailwind's base layer so button colors and sizes apply.
 - Verification: `npm run check` passed lint, TypeScript and 46 unit/store tests; `npm run test:e2e` passed 43 Chromium tests. Front, side and back screenshots were reviewed. Real phones and other browsers were not tested.
+
+## 2026-12-29 — choose clothes and put them on
+
+- The Preview page is a dressing room: pick a top, bottom, shoes and outer layer from the wardrobe, or a saved outfit. Slots with nothing owned offer labelled examples. Trying clothes on never changes saved data.
+- Fifteen shapes are available. An item's shape comes from the one chosen on the item, or else its name, subcategory and category; its color comes from the item's color or name.
+- Accessories and dresses are listed as not available on the mannequin yet.
+- Verification: see the pull request. Real phones and other browsers were not tested.

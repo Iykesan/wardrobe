@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { GARMENT_TEMPLATE_IDS } from "@/shared/types/wardrobe";
 
 const optionalText = z
   .string()
@@ -25,7 +26,7 @@ export const itemSchema = z.object({
   season: optionalText,
   notes: optionalText,
   representation: z.object({
-    templateId: z.enum(["wardrope.tshirt", "wardrope.trousers", "wardrope.oversized-tshirt", "wardrope.hoodie", "wardrope.jeans", "wardrope.wide-leg-pants", "wardrope.shorts", "wardrope.sneakers"]),
+    templateId: z.enum(GARMENT_TEMPLATE_IDS),
     fidelity: z.literal("customized-template"),
     color: optionalText,
     assetId: optionalText,

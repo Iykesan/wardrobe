@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const CANVAS_NAME = "Neutral fashion mannequin wearing a white T-shirt";
+const CANVAS_NAME = /^Mannequin wearing T-shirt/;
 
 async function openPreview(page: Page): Promise<Locator> {
   await page.goto("/preview");

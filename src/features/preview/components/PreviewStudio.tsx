@@ -1,19 +1,31 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import * as THREE from "three";
+import ClosetPicker, { type ClosetChoice, type ClosetSection } from "./ClosetPicker";
 import { createMannequin, disposeMannequin } from "../mannequin";
-import { createTShirt, disposeTShirt, loadTShirt } from "../garments/tshirt";
-import { createTrousers, disposeTrousers } from "../garments/trousers";
-import { resolveOutfitPreview } from "../outfit-preview";
-import { TSHIRT_MANIFEST, isManifestCompatible } from "../garments/manifest";
+import { disposeGarment, loadGarment, tintGarment, type LoadedGarment } from "../garments/library";
+import { GARMENT_CATALOG, getGarmentManifest, type GarmentSlot } from "../garments/manifest";
+import { garmentColor } from "../garments/colors";
+import { matchGarment } from "../garments/match";
+import { GARMENT_SLOT_ORDER, resolveOutfitPreview, type OutfitPreviewIssue } from "../outfit-preview";
 import { useWardrobe } from "@/features/wardrobe/hooks/useWardrobe";
+import type { GarmentTemplateId } from "@/shared/types/wardrobe";
 
 type View = "front" | "side" | "back";
 const angles = { front: 0, side: Math.PI / 2, back: Math.PI };
 
-type ShirtStatus = "loading" | "model" | "fallback";
-type SceneState = { figure: THREE.Group; shirt: THREE.Group; trousers: THREE.Group; camera: THREE.OrthographicCamera; render: () => void };
+type Choice = ClosetChoice & { templateId: GarmentTemplateId };
+type Wearing = { slot: GarmentSlot; templateId: GarmentTemplateId; color: string; name: string }[];
+type SceneState = {
+  figure: THREE.Group;
+  slots: Record<GarmentSlot, THREE.Group>;
+  load: (templateId: GarmentTemplateId) => Promise<LoadedGarment>;
+  camera: THREE.OrthographicCamera;
+  render: () => void;
+};
+const SLOT_LABELS: Record<GarmentSlot, string> = { top: "Tops", bottom: "Bottoms", shoes: "Shoes", outerwear: "Outerwear" };
+const EXAMPLES: Choice[] = GARMENT_CATALOG.map(({ id, label, defaultColor }) => ({ id: `example:${id}`, name: label, shape: label, color: defaultColor, templateId: id }));
 const CAMERA_DEFAULT = { azimuth: 0, elevation: 0.04, zoom: 1 };
 const ELEVATION_LIMIT = 0.65;
 const ZOOM_MIN = 0.75;
@@ -23,17 +35,79 @@ export default function PreviewStudio() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const sceneRef = useRef<SceneState | null>(null);
   const [view, setView] = useState<View>("front");
-  const [shirtVisible, setShirtVisible] = useState(true);
   const [failed, setFailed] = useState(false);
-  const [shirtStatus, setShirtStatus] = useState<ShirtStatus>("loading");
-  const { items, outfits, isHydrated, initialize } = useWardrobe();
-  const supportedItems = items.filter((item) => item.representation?.templateId === TSHIRT_MANIFEST.id);
-  const [selectedItemId, setSelectedItemId] = useState("");
+  const [loadNotes, setLoadNotes] = useState<string[]>([]);
+  const { items, outfits, categories, subcategories, isHydrated, initialize } = useWardrobe();
+  // A slot missing here has not been touched, so it shows its first choice.
+  const [selection, setSelection] = useState<Partial<Record<GarmentSlot, string | null>>>({});
   const [selectedOutfitId, setSelectedOutfitId] = useState("");
+  const [outfitIssues, setOutfitIssues] = useState<OutfitPreviewIssue[]>([]);
   const cameraState = useRef({ ...CAMERA_DEFAULT });
   const dragState = useRef<{ x: number; y: number } | null>(null);
-  const activePreview = selectedOutfitId ? resolveOutfitPreview({ outfitId: selectedOutfitId, outfits, items }) : null;
-  const previewIssues = activePreview?.issues ?? [];
+
+  const closet = useMemo(() => {
+    const owned = new Map<string, Choice>();
+    const unsupported: string[] = [];
+    for (const item of items) {
+      const manifest = matchGarment(item, categories, subcategories);
+      if (manifest) owned.set(item.id, { id: item.id, name: item.name, shape: manifest.label, color: garmentColor(item, manifest), templateId: manifest.id });
+      else unsupported.push(item.name);
+    }
+    return { owned, unsupported };
+  }, [items, categories, subcategories]);
+
+  const sections: (Omit<ClosetSection, "choices"> & { choices: Choice[] })[] = GARMENT_SLOT_ORDER.map((slot) => {
+    const fits = (choice: Choice) => getGarmentManifest(choice.templateId)?.slot === slot;
+    const mine = [...closet.owned.values()].filter(fits);
+    const choices = mine.length > 0 ? mine : EXAMPLES.filter(fits);
+    const selected = selection[slot];
+    const first = slot === "outerwear" ? null : choices[0].id;
+    const selectedId = selected === null || choices.some(({ id }) => id === selected) ? selected! : first;
+    return { slot, label: SLOT_LABELS[slot], choices, examples: mine.length === 0, selectedId };
+  });
+  const wearing: Wearing = isHydrated
+    ? sections.flatMap(({ slot, choices, selectedId }) => {
+        const choice = choices.find(({ id }) => id === selectedId);
+        return choice ? [{ slot, templateId: choice.templateId, color: choice.color, name: choice.name }] : [];
+      })
+    : [];
+  // A stable key, so the scene only changes when the clothes do.
+  const wearingKey = JSON.stringify(wearing);
+
+  const selectChoice = (slot: GarmentSlot, choiceId: string | null) => {
+    setSelection((current) => ({ ...current, [slot]: choiceId }));
+    setSelectedOutfitId("");
+    setOutfitIssues([]);
+  };
+  const undress = () => {
+    setSelection({ top: null, bottom: null, shoes: null, outerwear: null });
+    setSelectedOutfitId("");
+    setOutfitIssues([]);
+  };
+  const selectOutfit = (outfitId: string) => {
+    setSelectedOutfitId(outfitId);
+    setOutfitIssues([]);
+    if (!outfitId) return;
+    const result = resolveOutfitPreview({
+      outfitId,
+      outfits,
+      items: items.map((item) => {
+        const templateId = closet.owned.get(item.id)?.templateId;
+        return { id: item.id, name: item.name, representation: templateId && { templateId } };
+      }),
+    });
+    setSelection(Object.fromEntries(GARMENT_SLOT_ORDER.map((slot) => [slot, result.bySlot[slot]?.itemId ?? null])));
+    setOutfitIssues(result.issues);
+  };
+  const itemName = (id: string) => items.find((item) => item.id === id)?.name ?? "An item";
+  const describeIssue = (issue: OutfitPreviewIssue) => {
+    switch (issue.code) {
+      case "outfit-not-found": return "This outfit no longer exists.";
+      case "item-not-found": return "An item in this outfit was deleted.";
+      case "slot-conflict": return `Only ${itemName(issue.chosenItemId)} is shown. The mannequin can wear one of these at a time: ${issue.itemIds.map(itemName).join(", ")}.`;
+      default: return `${itemName(issue.itemId)} can't be shown on the mannequin yet.`;
+    }
+  };
 
   useEffect(() => {
     if (!isHydrated) void initialize();
@@ -79,14 +153,21 @@ export default function PreviewStudio() {
     scene.add(floor);
 
     const model = createMannequin();
-    const shirt = new THREE.Group();
-    const trousers = createTrousers();
-    if (!isManifestCompatible(TSHIRT_MANIFEST, "wardrope-fashion-mannequin-v1")) {
-      throw new Error("The T-shirt is not compatible with this mannequin.");
-    }
+    const slots = { top: new THREE.Group(), bottom: new THREE.Group(), shoes: new THREE.Group(), outerwear: new THREE.Group() };
+    // Each garment is loaded once and reused when it is put on again.
+    const garments = new Map<GarmentTemplateId, Promise<LoadedGarment>>();
+    const load = (templateId: GarmentTemplateId) => {
+      const existing = garments.get(templateId);
+      if (existing) return existing;
+      const garment = loadGarment(templateId);
+      garments.set(templateId, garment);
+      // Forget failures, so choosing the garment again retries the download.
+      garment.catch(() => garments.delete(templateId));
+      return garment;
+    };
     // Everything worn turns with the mannequin, so presets rotate one group.
     const figure = new THREE.Group();
-    figure.add(model, shirt, trousers);
+    figure.add(model, ...Object.values(slots));
     scene.add(figure);
     const render = () => {
       renderer.render(scene, camera);
@@ -96,7 +177,7 @@ export default function PreviewStudio() {
       canvas.dataset.cameraElevation = camera.position.y.toFixed(3);
       canvas.dataset.cameraZoom = camera.zoom.toFixed(3);
     };
-    sceneRef.current = { figure, shirt, trousers, camera, render };
+    sceneRef.current = { figure, slots, load, camera, render };
     const resize = () => {
       const aspect = canvas.clientWidth / canvas.clientHeight;
       const halfHeight = Math.max(3.95, 1.98 / aspect);
@@ -111,26 +192,11 @@ export default function PreviewStudio() {
     const observer = new ResizeObserver(resize);
     observer.observe(canvas);
     resize();
-    let disposed = false;
-    const wearShirt = (garment: THREE.Object3D, status: ShirtStatus) => {
-      if (disposed) {
-        disposeTShirt(garment);
-        return;
-      }
-      shirt.add(garment);
-      setShirtStatus(status);
-    };
-    loadTShirt().then(
-      (garment) => wearShirt(garment, "model"),
-      () => wearShirt(createTShirt(), "fallback"),
-    );
     return () => {
-      disposed = true;
       observer.disconnect();
       sceneRef.current = null;
       disposeMannequin(model);
-      disposeTShirt(shirt);
-      disposeTrousers(trousers);
+      garments.forEach((garment) => garment.then(({ object }) => disposeGarment(object), () => {}));
       floor.geometry.dispose();
       floor.material.dispose();
       key.shadow.map?.dispose();
@@ -140,50 +206,43 @@ export default function PreviewStudio() {
 
   useEffect(() => {
     const current = sceneRef.current;
-    if (!current) return;
-    const selected = supportedItems.find((item) => item.id === selectedItemId);
-    const activeOutfit = selectedOutfitId ? resolveOutfitPreview({ outfitId: selectedOutfitId, outfits, items }) : null;
-    const top = activeOutfit?.bySlot.top ?? (selected ? { itemId: selected.id, color: selected.representation?.color } : null);
-    const bottom = activeOutfit?.bySlot.bottom ?? null;
-    const color = top?.color;
-    current.shirt.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach((material) => { if ("color" in material) (material as THREE.MeshStandardMaterial).color.set(color || "#ffffff"); });
+    const canvas = canvasRef.current;
+    if (!current || !canvas) return;
+    let cancelled = false;
+    const clothes = JSON.parse(wearingKey) as Wearing;
+    void Promise.all(clothes.map(async (entry) => ({
+      ...entry,
+      garment: await current.load(entry.templateId).catch(() => null),
+    }))).then((loaded) => {
+      // A newer choice, or leaving the page, makes this one out of date.
+      if (cancelled) return;
+      Object.values(current.slots).forEach((slot) => slot.clear());
+      const notes: string[] = [];
+      for (const { slot, color, name, garment } of loaded) {
+        if (!garment) {
+          notes.push(`${name} could not be loaded. Choose it again to retry.`);
+          continue;
+        }
+        tintGarment(garment.object, color);
+        current.slots[slot].add(garment.object);
+        if (garment.simplified) notes.push("The T-shirt model could not be loaded, so a simpler shape is shown.");
       }
+      current.render();
+      setLoadNotes(notes);
+      // Describes what is really in the scene, so tests can check it.
+      canvas.dataset.wearing = loaded.filter(({ garment }) => garment)
+        .map(({ slot, templateId, color, garment }) => `${slot}=${templateId}:${color}${garment!.simplified ? ":simplified" : ""}`).join(" ");
     });
-    if (color) {
-      try {
-        const parsed = new THREE.Color(color);
-        current.shirt.traverse((object) => {
-          if (object instanceof THREE.Mesh) {
-            const materials = Array.isArray(object.material) ? object.material : [object.material];
-            materials.forEach((material) => { if ("color" in material) (material as THREE.MeshStandardMaterial).color.copy(parsed); });
-          }
-        });
-      } catch {
-        // Keep the garment's safe white default for unrecognized user text.
-      }
-    }
-    current.trousers.visible = Boolean(bottom);
-    current.trousers.traverse((object) => {
-      if (object instanceof THREE.Mesh) {
-        const materials = Array.isArray(object.material) ? object.material : [object.material];
-        materials.forEach((material) => { if ("color" in material) (material as THREE.MeshStandardMaterial).color.set(bottom?.color || "#334155"); });
-      }
-    });
-    current.render();
-    if (canvasRef.current) canvasRef.current.dataset.shirt = shirtStatus;
-  }, [items, outfits, selectedItemId, selectedOutfitId, shirtStatus, supportedItems]);
+    return () => { cancelled = true; };
+  }, [wearingKey]);
 
   useEffect(() => {
     const current = sceneRef.current;
     if (!current) return;
     current.figure.rotation.y = angles[view];
-    current.shirt.visible = shirtVisible;
     current.render();
     if (canvasRef.current) canvasRef.current.dataset.view = view;
-  }, [view, shirtVisible]);
+  }, [view]);
 
   // Apply the orbit state to the real camera. The model keeps its preset
   // rotation; only the camera orbits, so drag and presets never fight.
@@ -284,51 +343,53 @@ export default function PreviewStudio() {
     applyCamera();
   };
 
+  const notes = [...outfitIssues.map(describeIssue), ...loadNotes];
+  const description = wearing.length > 0 ? `Mannequin wearing ${wearing.map(({ name }) => name).join(", ")}` : "Mannequin without clothes";
+
   return (
-    <section aria-labelledby="studio-heading" className="space-y-5">
-      <h2 id="studio-heading" className="text-2xl font-semibold">Fashion mannequin</h2>
-      <p className="text-sm text-muted">Static white cotton T-shirt fitted over the neutral mannequin. No cloth physics or wardrobe data changes.</p>
-      <div role="group" aria-label="Preview angle" className="flex gap-2">
-        {(["front", "side", "back"] as View[]).map((option) => (
-          <button type="button" key={option} aria-pressed={view === option} onClick={() => selectView(option)} className={`rounded-lg px-4 py-2 capitalize ${view === option ? "bg-accent text-white" : "bg-white text-ink"}`}>{option}</button>
-        ))}
+    <section aria-label="Dressing room" className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      {/* Stays in view, so each choice can be seen while scrolling the list. */}
+      <div className="sticky top-0 z-10 flex flex-col gap-3 self-start bg-canvas pb-2 lg:top-4">
+        <div className="flex items-center justify-between gap-2">
+          <div role="group" aria-label="Preview angle" className="flex gap-2">
+            {(["front", "side", "back"] as View[]).map((option) => (
+              <button type="button" key={option} aria-pressed={view === option} onClick={() => selectView(option)} className={`rounded-lg px-3 py-2 text-sm capitalize sm:px-4 ${view === option ? "bg-accent text-white" : "bg-white text-ink"}`}>{option}</button>
+            ))}
+          </div>
+          <button type="button" onClick={resetCamera} className="rounded-lg bg-white px-3 py-2 text-sm text-ink sm:px-4">Reset camera</button>
+        </div>
+        <canvas ref={canvasRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onKeyDown={handleKeyDown} tabIndex={0} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - Home" aria-describedby="studio-camera-help" role="img" aria-label={description} className="h-[45vh] min-h-[300px] w-full touch-pan-y rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent lg:h-[620px] lg:max-h-[calc(100vh-8rem)]" />
+        {failed && <p role="alert">3D graphics are unavailable. Your wardrobe and planner remain usable.</p>}
+        {notes.length > 0 && (
+          <ul role="status" className="space-y-1 text-sm text-ink">
+            {notes.map((note) => <li key={note}>{note}</li>)}
+          </ul>
+        )}
+        <p id="studio-camera-help" className="hidden text-xs text-muted sm:block">Drag to turn, scroll to zoom. With the mannequin focused, arrow keys turn it, + and - zoom, and Home resets the camera.</p>
       </div>
-      <div className="flex gap-2">
-        <button type="button" aria-pressed={shirtVisible} onClick={() => setShirtVisible((visible) => !visible)} className="rounded-lg bg-white px-4 py-2 text-ink">{shirtVisible ? "Hide T-shirt" : "Show T-shirt"}</button>
-        <button type="button" onClick={resetCamera} className="rounded-lg bg-white px-4 py-2 text-ink">Reset camera</button>
+      <div className="flex flex-col gap-5">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold text-ink">Choose clothes</h2>
+          <button type="button" onClick={undress} className="text-sm font-medium text-accent">Take everything off</button>
+        </div>
+        {isHydrated && outfits.length > 0 && (
+          <label className="flex flex-col gap-1 text-sm text-muted">
+            <span className="font-medium text-ink">Put on a saved outfit</span>
+            <select value={selectedOutfitId} onChange={(event) => selectOutfit(event.target.value)} className="rounded-lg border border-border bg-white px-3 py-2 text-ink">
+              <option value="">Choose an outfit</option>
+              {outfits.map((outfit) => <option key={outfit.id} value={outfit.id}>{outfit.name || "Untitled outfit"}</option>)}
+            </select>
+          </label>
+        )}
+        {isHydrated && <ClosetPicker sections={sections} onSelect={selectChoice} />}
+        {closet.unsupported.length > 0 && <p className="text-xs text-muted">Not available on the mannequin yet: {closet.unsupported.join(", ")}.</p>}
       </div>
-      {isHydrated && outfits.length > 0 && (
-        <label className="flex max-w-sm flex-col gap-1 text-sm text-muted">
-          <span className="font-medium text-ink">Saved outfit preview</span>
-          <select aria-label="Saved outfit preview" value={selectedOutfitId} onChange={(event) => setSelectedOutfitId(event.target.value)} className="rounded-lg border border-border bg-white px-3 py-2 text-ink">
-            <option value="">Individual garment mode</option>
-            {outfits.map((outfit) => <option key={outfit.id} value={outfit.id}>{outfit.name || "Unnamed outfit"}</option>)}
-          </select>
-        </label>
-      )}
-      {isHydrated && supportedItems.length > 0 && (
-        <label className="flex max-w-sm flex-col gap-1 text-sm text-muted">
-          <span className="font-medium text-ink">Saved T-shirt representation</span>
-          <select aria-label="Saved T-shirt representation" value={selectedItemId} onChange={(event) => setSelectedItemId(event.target.value)} className="rounded-lg border border-border bg-white px-3 py-2 text-ink">
-            <option value="">Generic white template</option>
-            {supportedItems.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
-          </select>
-        </label>
-      )}
-      {previewIssues.length > 0 && (
-        <ul role="status" className="space-y-1 text-sm text-warning">
-          {previewIssues.map((issue, index) => <li key={`${issue.code}-${index}`}>Preview note: {issue.code.replaceAll("-", " ")}</li>)}
-        </ul>
-      )}
-      <p aria-live="polite" className="text-sm">{view[0].toUpperCase() + view.slice(1)} view</p>
-      <p id="studio-camera-help" className="text-xs text-muted">Drag to orbit, scroll to zoom. With the viewer focused, arrow keys orbit, + and - zoom, and Home resets the camera.</p>
-      <canvas ref={canvasRef} onPointerDown={handlePointerDown} onPointerMove={handlePointerMove} onPointerUp={handlePointerUp} onPointerCancel={handlePointerUp} onKeyDown={handleKeyDown} tabIndex={0} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown + - Home" aria-describedby="studio-camera-help" role="img" aria-label="Neutral fashion mannequin wearing a white T-shirt" className="h-[620px] w-full touch-pan-y rounded-2xl focus:outline-none focus-visible:ring-2 focus-visible:ring-accent" />
-      {failed && <p role="alert">3D graphics are unavailable. Your wardrobe and planner remain usable.</p>}
-      {shirtStatus === "fallback" && <p role="status" className="text-sm text-warning">The T-shirt model could not be loaded, so a simpler shape is shown.</p>}
-      <p className="text-xs text-muted">Approximate garment fit, not a prediction of real-world sizing or fit. The clothes are static shapes with built-in clearance around the body.</p>
-      <p className="text-xs text-muted">
-        T-shirt based on <a className="underline" href={TSHIRT_MANIFEST.source}>&ldquo;Basic T-Shirt&rdquo;</a> by <a className="underline" href="https://sketchfab.com/MadeByYeshe">MadeByYeshe</a>, licensed under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Resized and reshaped to fit the mannequin.
-      </p>
+      <div className="space-y-1 text-xs text-muted lg:col-span-2">
+        <p>Clothes are general shapes in your item&apos;s color. They don&apos;t show the exact garment or predict how it fits.</p>
+        <p>
+          Tops and outerwear based on <a className="underline" href={getGarmentManifest("wardrope.tshirt")!.source}>&ldquo;Basic T-Shirt&rdquo;</a> by <a className="underline" href="https://sketchfab.com/MadeByYeshe">MadeByYeshe</a>, licensed under <a className="underline" href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>. Reshaped to fit the mannequin.
+        </p>
+      </div>
     </section>
   );
 }

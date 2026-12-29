@@ -11,7 +11,13 @@ export type Subcategory = {
   order: number;
 };
 
-export type GarmentTemplateId = "wardrope.tshirt" | "wardrope.trousers" | "wardrope.oversized-tshirt" | "wardrope.hoodie" | "wardrope.jeans" | "wardrope.wide-leg-pants" | "wardrope.shorts" | "wardrope.sneakers";
+export const GARMENT_TEMPLATE_IDS = [
+  "wardrope.tshirt", "wardrope.oversized-tshirt", "wardrope.long-sleeve", "wardrope.hoodie",
+  "wardrope.trousers", "wardrope.jeans", "wardrope.wide-leg-pants", "wardrope.shorts", "wardrope.skirt",
+  "wardrope.sneakers", "wardrope.boots", "wardrope.flats", "wardrope.sandals",
+  "wardrope.jacket", "wardrope.coat",
+] as const;
+export type GarmentTemplateId = (typeof GARMENT_TEMPLATE_IDS)[number];
 export type WardrobeRepresentation = {
   templateId: GarmentTemplateId;
   fidelity: "generic-template" | "customized-template" | "item-specific";

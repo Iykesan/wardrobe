@@ -48,8 +48,8 @@ test("existing wardrobe records satisfy the structural resolver inputs", () => {
   assert.equal(result.bySlot.top?.itemId, "i1");
 });
 
-test("the planned slot table covers the planned IDs with the expected slots", () => {
-  assert.deepEqual(GARMENT_SLOT_ORDER, ["top", "bottom", "shoes"]);
+test("every template has a slot and can be shown by default", () => {
+  assert.deepEqual(GARMENT_SLOT_ORDER, ["top", "bottom", "shoes", "outerwear"]);
   assert.deepEqual(TEMPLATE_SLOTS, {
     "wardrope.tshirt": "top",
     "wardrope.oversized-tshirt": "top",
@@ -59,9 +59,15 @@ test("the planned slot table covers the planned IDs with the expected slots", ()
     "wardrope.jeans": "bottom",
     "wardrope.wide-leg-pants": "bottom",
     "wardrope.shorts": "bottom",
+    "wardrope.skirt": "bottom",
     "wardrope.sneakers": "shoes",
+    "wardrope.boots": "shoes",
+    "wardrope.flats": "shoes",
+    "wardrope.sandals": "shoes",
+    "wardrope.jacket": "outerwear",
+    "wardrope.coat": "outerwear",
   });
-  assert.deepEqual(DEFAULT_SUPPORTED_TEMPLATES, ["wardrope.tshirt", "wardrope.trousers"]);
+  assert.deepEqual(DEFAULT_SUPPORTED_TEMPLATES, Object.keys(TEMPLATE_SLOTS));
 });
 
 test("resolves an outfit by existing IDs and preserves source records by reference", () => {
