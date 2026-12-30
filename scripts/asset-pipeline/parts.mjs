@@ -47,8 +47,8 @@ export function addStitches(list, path, side, { length = 0.034, gap = 0.017, rad
     const rows = [0, 0.18, 0.5, 0.82, 1].map((t, k) => {
       const centre = a.point.clone().lerp(b.point, t).addScaledVector(a.normal, [-0.35, 0.7, 1.1, 0.7, -0.35][k] * radius);
       const r = radius * [0.5, 1, 1, 1, 0.5][k];
-      return [0, 1, 2, 3, 4].map((j) => {
-        const turned = j / 5 * TAU;
+      return [0, 1, 2, 3].map((j) => {
+        const turned = j / 4 * TAU;
         return { point: centre.clone().addScaledVector(across, Math.cos(turned) * r).addScaledVector(a.normal, Math.sin(turned) * r) };
       });
     });

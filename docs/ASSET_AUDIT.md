@@ -6,8 +6,8 @@
 |---|---|---|---|
 | T-shirt, oversized T-shirt, long-sleeve top, hoodie, jacket, coat | `public/models/*.glb`, plus the shared `basic-tshirt-normal.jpg` | All reshaped from ["Basic T-Shirt"](https://sketchfab.com/3d-models/basic-t-shirt-71bdf5940b5d41b8b46628a615e9b0ed) by MadeByYeshe, CC BY 4.0: commercial use and changes allowed, credit required (shown on the Preview page and in `public/models/basic-tshirt.license.txt`) | Runtime-ready, T-shirt 1.5 MiB with extra detail, the others 230 to 465 KiB, downloaded when first worn. Source in `assets/basic_t-shirt/` |
 | Sneakers | `public/models/sneakers.glb` | ["Materials Variants Shoe"](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe) by Shopify, © 2021, CC BY 4.0: commercial use and changes allowed, credit required (shown on the Preview page and in `public/models/sneakers.license.txt`) | Runtime-ready, 605 KiB, 45,400 triangles for the pair, 1024 px textures. Resized, mirrored into a pair, colored parts made neutral |
-| Jeans | `public/models/jeans.glb` | Original project geometry, `scripts/asset-pipeline/build-jeans.mjs` | Runtime-ready, 1 MiB, 119,000 triangles |
-| Cap | `public/models/cap.glb` | Original project geometry, `scripts/asset-pipeline/build-cap.mjs` | Runtime-ready, 880 KiB, 94,000 triangles |
+| Jeans | `public/models/jeans.glb` | Original project geometry, `scripts/asset-pipeline/build-jeans.mjs` | Runtime-ready, 895 KiB, 101,000 triangles |
+| Cap | `public/models/cap.glb` | Original project geometry, `scripts/asset-pipeline/build-cap.mjs` | Runtime-ready, 530 KiB, 50,000 triangles |
 | Trousers, wide-leg pants, shorts, skirt | `trousers.ts` | Original project geometry | Runtime-ready |
 | Boots, flats, sandals | `shoes.ts` | Original project geometry | Runtime-ready |
 | T-shirt, jeans and sneakers fallbacks | `tshirt.ts`, `trousers.ts`, `shoes.ts` | Original project geometry | Shown only if the model fails to load |

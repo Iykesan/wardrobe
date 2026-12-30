@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import * as THREE from "three";
-import { RoomEnvironment } from "three/examples/jsm/environments/RoomEnvironment.js";
+import { createStudioLight } from "../studio-light";
 import ClosetPicker, { type ClosetChoice, type ClosetSection } from "./ClosetPicker";
 import { createMannequin, disposeMannequin } from "../mannequin";
 import { disposeGarment, loadGarment, tintGarment, type LoadedGarment } from "../garments/library";
@@ -24,7 +24,8 @@ type SceneState = {
   slots: Record<GarmentSlot, THREE.Group>;
   load: (templateId: GarmentTemplateId) => Promise<LoadedGarment>;
   camera: THREE.OrthographicCamera;
-  render: () => void;
+  /** Draws on the next frame; pass true when something other than the camera moved. */
+  render: (shadows?: boolean) => void;
 };
 const SLOT_LABELS: Record<GarmentSlot, string> = { head: "Headwear", top: "Tops", bottom: "Bottoms", shoes: "Shoes", outerwear: "Outerwear" };
 const EXAMPLES: Choice[] = GARMENT_CATALOG.map(({ id, label, defaultColor }) => ({ id: `example:${id}`, name: label, shape: label, color: defaultColor, templateId: id }));
@@ -139,6 +140,9 @@ export default function PreviewStudio() {
     renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFShadowMap;
+    // Shadows change with the clothes and the pose, not with the camera.
+    renderer.shadowMap.autoUpdate = false;
+    renderer.shadowMap.needsUpdate = true;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 0.92;
     const scene = new THREE.Scene();
@@ -148,13 +152,9 @@ export default function PreviewStudio() {
     camera.lookAt(0, 3.75, 0);
     // A soft studio around the figure gives fabric, metal and rubber something
     // to reflect; the key light then only has to shape the folds.
-    const room = new RoomEnvironment();
-    const pmrem = new THREE.PMREMGenerator(renderer);
-    const environment = pmrem.fromScene(room, 0.04);
+    const environment = createStudioLight(renderer);
     scene.environment = environment.texture;
     scene.environmentIntensity = 0.55;
-    room.dispose();
-    pmrem.dispose();
     const key = new THREE.DirectionalLight("#fff7ed", 2.6);
     key.position.set(4, 10, 7);
     key.castShadow = true;
@@ -191,9 +191,16 @@ export default function PreviewStudio() {
     const figure = new THREE.Group();
     figure.add(model, ...Object.values(slots));
     scene.add(figure);
-    const render = () => {
+    let frame = 0;
+    const draw = () => {
+      frame = 0;
       renderer.render(scene, camera);
       canvas.dataset.rendered = "true";
+    };
+    // Several changes in one frame, such as a fast drag, are drawn once.
+    const render = (shadows = false) => {
+      if (shadows) renderer.shadowMap.needsUpdate = true;
+      if (!frame) frame = requestAnimationFrame(draw);
       // Expose the real camera state so tests can assert actual orientation/zoom.
       canvas.dataset.cameraAzimuth = Math.atan2(camera.position.x, camera.position.z).toFixed(3);
       canvas.dataset.cameraElevation = camera.position.y.toFixed(3);
@@ -216,6 +223,7 @@ export default function PreviewStudio() {
     resize();
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       sceneRef.current = null;
       disposeMannequin(model);
       garments.forEach((garment) => garment.then(({ object }) => disposeGarment(object), () => {}));
@@ -253,7 +261,7 @@ export default function PreviewStudio() {
         else getGarmentManifest(templateId)?.hides?.forEach((part) => hidden.add(part));
       }
       Object.entries(current.regions).forEach(([part, region]) => { region.visible = !hidden.has(part); });
-      current.render();
+      current.render(true);
       setLoadNotes(notes);
       setShownKey(wearingKey);
       // Describes what is really in the scene, so tests can check it.
@@ -267,7 +275,7 @@ export default function PreviewStudio() {
     const current = sceneRef.current;
     if (!current) return;
     current.figure.rotation.y = angles[view];
-    current.render();
+    current.render(true);
     if (canvasRef.current) canvasRef.current.dataset.view = view;
   }, [view]);
 
@@ -306,6 +314,7 @@ export default function PreviewStudio() {
       // Restore the preset orientation directly so reset also works when
       // "front" is already the selected view and the effect will not re-run.
       current.figure.rotation.y = angles.front;
+      current.render(true);
     }
     applyCamera();
   };

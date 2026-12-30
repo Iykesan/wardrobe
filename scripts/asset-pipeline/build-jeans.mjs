@@ -185,7 +185,7 @@ function angleAt(x, y, back = false) {
 const pieces = { denim: [], thread: [], metal: [], leather: [] };
 
 const UV_SCALE = 1 / 0.42; // one weave tile every 0.42 units
-const COLUMNS = 128;
+const COLUMNS = 108;
 const heights = [];
 for (let y = HEM; y < WAIST - BAND + 0.03;) {
   heights.push(y);

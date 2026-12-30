@@ -68,8 +68,8 @@ function crown(angle, v, lift = 0) {
   return { point, normal, fade, y };
 }
 
-const COLUMNS = 240;
-const ROWS = 56;
+const COLUMNS = 180;
+const ROWS = 40;
 const angleOf = (column) => {
   // Columns gather around the opening at the back, so its curve stays smooth.
   const t = column / COLUMNS * TAU;
@@ -139,7 +139,7 @@ function peakAt(u, v, lift) {
   return { point: peak(u, v).addScaledVector(normal, lift), normal };
 }
 const LINES = [0.24, 0.38, 0.52, 0.66, 0.8, 0.93];
-const PEAK_COLUMNS = 96;
+const PEAK_COLUMNS = 72;
 const spreadU = (column) => Math.sin((column / PEAK_COLUMNS - 0.5) * Math.PI) * 0.35 + (column / PEAK_COLUMNS * 2 - 1) * 0.65;
 const peakRow = (v, lift, shade) => Array.from({ length: PEAK_COLUMNS + 1 }, (_, column) => {
   const u = spreadU(column);
@@ -147,20 +147,14 @@ const peakRow = (v, lift, shade) => Array.from({ length: PEAK_COLUMNS + 1 }, (_,
   const { point } = peakAt(u, v, lift - Math.sign(lift) * 0.0025 * dent);
   return { point, fade: shade * (1 - 0.22 * dent), uv: [point.x * UV, point.z * UV] };
 });
-const steps = Array.from({ length: 65 }, (_, i) => i / 64);
+const steps = Array.from({ length: 49 }, (_, i) => i / 48);
 addGrid(pieces.cloth, [
   ...steps.map((v) => peakRow(v * 0.985, PEAK.thick, 0.86)),
   peakRow(0.996, PEAK.thick * 0.75, 0.96), peakRow(1, PEAK.thick * 0.2, 0.98), peakRow(1, -PEAK.thick * 0.3, 0.9), peakRow(0.996, -PEAK.thick * 0.8, 0.8),
-  ...steps.toReversed().map((v) => peakRow(v * 0.985, -PEAK.thick, 0.72)),
+  ...steps.filter((_, i) => i % 4 === 0).toReversed().map((v) => peakRow(v * 0.985, -PEAK.thick, 0.72)),
 ], { side: 1 });
 for (const v of LINES) {
-  for (const lift of [PEAK.thick, -PEAK.thick]) {
-    addStitches(pieces.thread, path(160, (t) => {
-      const at = peakAt(lerp(-0.985, 0.985, t), v, lift);
-      if (lift < 0) at.normal.negate();
-      return at;
-    }), 1, stitch);
-  }
+  addStitches(pieces.thread, path(160, (t) => peakAt(lerp(-0.985, 0.985, t), v, PEAK.thick)), 1, stitch);
 }
 
 // ----------------------------------------------------------------- strap

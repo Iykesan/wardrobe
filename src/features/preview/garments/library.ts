@@ -77,7 +77,8 @@ export async function loadGarment(templateId: GarmentTemplateId): Promise<Loaded
   }
   object.traverse((child) => {
     if (child instanceof THREE.Mesh) {
-      child.castShadow = true;
+      // Stitches are too small for a shadow of their own.
+      child.castShadow = !child.name.endsWith("thread");
       child.receiveShadow = true;
     }
   });
