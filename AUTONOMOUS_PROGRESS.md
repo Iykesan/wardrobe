@@ -1,3 +1,11 @@
+
+## 2026-12-30 — four detailed pieces
+
+- The T-shirt, jeans, sneakers and a new cap are detailed models: seams, stitching, pockets, ribbing, laces, folds and cloth textures. They are the first example in each slot.
+- Added a headwear slot. Caps and hats in the wardrobe now show on the mannequin; beanies, bags and other accessories still do not.
+- Softer studio lighting, zoom up to 6 times, and "Look closer" buttons for each part of the outfit.
+- Real phones and browsers other than Chromium were not tested.
+
 ## Session 3 — foundational T-shirt visual-quality pass
 
 - Audited the current screenshot and implementation before editing. No Blender executable, GLB/GLTF asset, or local asset pipeline was available; the failure was caused by a closed lathed torso plus independently generated sleeve tubes with an abrupt shoulder intersection.

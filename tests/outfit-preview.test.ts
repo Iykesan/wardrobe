@@ -49,8 +49,9 @@ test("existing wardrobe records satisfy the structural resolver inputs", () => {
 });
 
 test("every template has a slot and can be shown by default", () => {
-  assert.deepEqual(GARMENT_SLOT_ORDER, ["top", "bottom", "shoes", "outerwear"]);
+  assert.deepEqual(GARMENT_SLOT_ORDER, ["head", "top", "bottom", "shoes", "outerwear"]);
   assert.deepEqual(TEMPLATE_SLOTS, {
+    "wardrope.cap": "head",
     "wardrope.tshirt": "top",
     "wardrope.oversized-tshirt": "top",
     "wardrope.long-sleeve": "top",

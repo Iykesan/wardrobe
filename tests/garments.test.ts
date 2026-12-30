@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, statSync } from "node:fs";
 import * as THREE from "three";
 import { createMannequin } from "../src/features/preview/mannequin";
 import { createBottom } from "../src/features/preview/garments/trousers";
@@ -14,10 +14,20 @@ test("every shape can be shown, and licensed models exist and credit their autho
   for (const { id, model, license, source } of GARMENT_CATALOG) {
     if (!model) continue;
     assert.ok(existsSync(`public${model}`), `${id} is missing public${model}`);
-    assert.match(license, /CC BY 4\.0.*MadeByYeshe/);
-    assert.match(source, /^https:\/\/sketchfab\.com\//);
+    // Models download on phones, so none may grow past this.
+    assert.ok(statSync(`public${model}`).size < 1.6 * 1024 * 1024, `${id} is too large`);
+    if (source.startsWith("https://")) assert.match(license, /CC BY 4\.0, (MadeByYeshe|Shopify)/);
+    else {
+      assert.equal(license, "Original project geometry");
+      assert.ok(existsSync(source), `${id} names a missing script`);
+    }
   }
   assert.equal(getGarmentManifest("toString"), undefined);
+});
+
+test("garments only hide mannequin parts that exist", () => {
+  const { regions } = createMannequin().userData;
+  for (const { hides = [] } of GARMENT_CATALOG) for (const part of hides) assert.ok(regions[part], part);
 });
 
 const categories = ["Tops", "Bottoms", "Shoes", "Outerwear", "Accessories"].map((name, order) => ({ id: name, name, order }));
@@ -43,7 +53,10 @@ test("items get a shape from their name, then subcategory, then category", () =>
 
 test("a chosen shape wins, and items the mannequin cannot wear have none", () => {
   assert.equal(match("Blue jeans", "Tops", "T-Shirts", "wardrope.skirt"), "wardrope.skirt");
-  assert.equal(match("Old faithful", "Accessories", "Hats"), null);
+  assert.equal(match("Old faithful", "Accessories", "Hats"), "wardrope.cap");
+  assert.equal(match("Navy baseball cap"), "wardrope.cap");
+  assert.equal(match("Cap-sleeve top"), "wardrope.tshirt");
+  assert.equal(match("Wool beanie"), null);
   assert.equal(match("Summer dress"), null);
 });
 

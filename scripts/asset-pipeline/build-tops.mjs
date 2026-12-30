@@ -15,6 +15,8 @@ import sharp from "sharp";
 import * as THREE from "three";
 import { createMannequin } from "../../src/features/preview/mannequin.ts";
 import { createBottom } from "../../src/features/preview/garments/trousers.ts";
+import { readGlb, writeGlb } from "./glb.mjs";
+import { addTShirtDetails, detailedGlb } from "./tshirt-details.mjs";
 
 const SOURCE = new URL("../../assets/basic_t-shirt/", import.meta.url);
 const OUTPUT = new URL("../../public/models/", import.meta.url);
@@ -27,7 +29,7 @@ const OUTPUT = new URL("../../public/models/", import.meta.url);
  * opening:   half width of an open front at the hem and at the neck.
  */
 const VARIANTS = {
-  "tshirt": { offset: 0 },
+  "tshirt": { offset: 0, detailed: true, maxEdge: 0.045 },
   "oversized-tshirt": { offset: 0.05, sleeveEnd: 1.4, hem: 3.15 },
   "long-sleeve": { offset: 0.01, sleeveEnd: 2.32 },
   "hoodie": { offset: 0.045, sleeveEnd: 2.36, hem: 3.3 },
@@ -58,11 +60,46 @@ const arms = Object.fromEntries([[-1, "left"], [1, "right"]].map(([side, label])
 for (const mesh of [...core, ...Object.values(arms).flat()]) mesh.material = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 
 /** Distance from `origin` to the outermost surface along `direction`. */
-function surfaceRadius(meshes, origin, direction) {
+function surfaceRadius(meshes, origin, exact) {
+  // Turned a hair, because a ray that runs exactly along an edge can miss both
+  // of the triangles beside it.
+  const direction = exact.clone().add(new THREE.Vector3(1.3e-4, 0.7e-4, -1.1e-4)).normalize();
   const ray = new THREE.Raycaster(origin.clone().addScaledVector(direction, 5), direction.clone().negate(), 0, 5);
   const [hit] = ray.intersectObjects(meshes, false);
   return hit ? 5 - hit.distance : 0;
 }
+
+/**
+ * The detailed jeans stand out further, with a waistband and belt loops. A top
+ * hangs over those rather than following them, so it has to clear a smooth
+ * envelope: the jeans' outline, easing off gently above and below each bump.
+ */
+async function jeansEnvelope() {
+  const jeans = [];
+  for (const node of (await readGlb(new URL("jeans.glb", OUTPUT).pathname)).getRoot().listNodes()) {
+    const primitive = node.getMesh().listPrimitives()[0];
+    const accessor = primitive.getAttribute("POSITION");
+    const geometry = new THREE.BufferGeometry().setFromPoints(Array.from({ length: accessor.getCount() }, (_, i) => new THREE.Vector3(...accessor.getElement(i, []))));
+    geometry.setIndex(Array.from(primitive.getIndices().getArray())).applyMatrix4(new THREE.Matrix4().fromArray(node.getWorldMatrix()));
+    jeans.push(new THREE.Mesh(geometry, new THREE.MeshBasicMaterial({ side: THREE.DoubleSide })));
+  }
+  const [columns, low, high, step] = [96, 3.05, 4.9, 0.04];
+  const heights = Array.from({ length: Math.round((high - low) / step) + 1 }, (_, i) => low + i * step);
+  const direction = (column) => new THREE.Vector3(Math.cos(column / columns * 2 * Math.PI), 0, Math.sin(column / columns * 2 * Math.PI));
+  const radii = heights.map((y) => Array.from({ length: columns }, (_, column) => surfaceRadius(jeans, new THREE.Vector3(0, y, 0), direction(column))));
+  const eased = heights.map((y, row) => radii[row].map((_, column) => Math.max(...heights.flatMap((other, i) => [-1, 0, 1].map((beside) =>
+    radii[i][(column + beside + columns) % columns] - 0.22 * Math.abs(y - other))))));
+  const points = eased.flatMap((line, row) => line.map((radius, column) => direction(column).multiplyScalar(radius).setY(heights[row])));
+  const index = [];
+  for (let row = 0; row < heights.length - 1; row++) {
+    for (let column = 0; column < columns; column++) {
+      const [a, b] = [row * columns + column, row * columns + (column + 1) % columns];
+      index.push(a, a + columns, b, b, a + columns, b + columns);
+    }
+  }
+  return new THREE.Mesh(new THREE.BufferGeometry().setFromPoints(points).setIndex(index), new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }));
+}
+core.push(await jeansEnvelope());
 
 // Untouched where the shirt is loose, eased outwards where it would otherwise
 // cut through the body. A little of the original depth is kept so the folded
@@ -101,7 +138,8 @@ function readFloats(index, size) {
     Array.from({ length: size }, (_, j) => source.readFloatLE(start + i * stride + j * 4)));
 }
 
-const sourceVertices = readFloats(primitive.attributes.POSITION, 3);
+// Rounded, so that vertices meant to coincide do so exactly.
+const sourceVertices = readFloats(primitive.attributes.POSITION, 3).map((vertex) => vertex.map((value) => Math.round(value * 1e5) / 1e5));
 const sourceUvs = readFloats(primitive.attributes.TEXCOORD_0, 2);
 const indexAccessor = gltf.accessors[primitive.indices];
 const indexStart = (gltf.bufferViews[indexAccessor.bufferView].byteOffset ?? 0) + (indexAccessor.byteOffset ?? 0);
@@ -210,10 +248,10 @@ function fit({ point: start, side, sleeve }) {
  */
 function subdivide(vertices, uvs, triangles, variant) {
   const shaped = vertices.map((vertex) => shape(vertex, variant).point);
-  for (let pass = 0; pass < 8; pass++) {
+  for (let pass = 0; pass < 12; pass++) {
     const midpoints = new Map();
     const split = (a, b) => {
-      if (shaped[a].distanceTo(shaped[b]) <= MAX_EDGE) return null;
+      if (shaped[a].distanceTo(shaped[b]) <= (variant.maxEdge ?? MAX_EDGE)) return null;
       const key = a < b ? `${a},${b}` : `${b},${a}`;
       if (!midpoints.has(key)) {
         const middle = (list) => list[a].map((value, axis) => (value + list[b][axis]) / 2);
@@ -286,66 +324,32 @@ function build(variant) {
   const normals = smoothNormals(points, triangles, keys);
   points.forEach((point, i) => point.addScaledVector(normals[i], variant.offset));
   const mesh = { points, normals, uvs, triangles };
+  if (variant.detailed) addTShirtDetails(mesh, keys, { armAxis, shoulder, armCoordinates, smoothNormals });
   if (variant.opening) openFront(mesh, variant.opening, variant.hem);
   return mesh;
 }
 
-function toGlb(name, { points, normals, uvs, triangles }) {
-  if (points.length > 65535) throw new Error(`${name} has too many vertices for 16-bit indices.`);
-  const chunks = [];
-  const bufferViews = [];
-  let byteLength = 0;
-  const addView = (data, target) => {
-    const bytes = Buffer.from(data.buffer, data.byteOffset, data.byteLength);
-    const padded = Buffer.concat([bytes, Buffer.alloc((4 - (bytes.length % 4)) % 4)]);
-    bufferViews.push({ buffer: 0, byteOffset: byteLength, byteLength: bytes.length, target });
-    chunks.push(padded);
-    byteLength += padded.length;
-    return bufferViews.length - 1;
-  };
-  const flat = (list) => new Float32Array(list.flatMap((vector) => vector.toArray()));
-  const count = points.length;
-  const box = new THREE.Box3().setFromPoints(points);
-  const bound = (vector) => vector.toArray().map(Math.fround);
-  const document = {
-    asset: { version: "2.0", generator: "wardrobe build-tops", extras: gltf.asset.extras },
-    scene: 0,
-    scenes: [{ nodes: [0] }],
-    nodes: [{ name, mesh: 0 }],
-    meshes: [{ name, primitives: [{ attributes: { POSITION: 0, NORMAL: 1, TEXCOORD_0: 2 }, indices: 3, material: 0 }] }],
-    materials: [{ name: "fabric", doubleSided: true, normalTexture: { index: 0 }, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.88 } }],
-    textures: [{ source: 0, sampler: 0 }],
-    samplers: [{ magFilter: 9729, minFilter: 9987 }],
-    accessors: [
-      { bufferView: addView(flat(points), 34962), componentType: 5126, count, type: "VEC3", min: bound(box.min), max: bound(box.max) },
-      { bufferView: addView(flat(normals), 34962), componentType: 5126, count, type: "VEC3" },
-      { bufferView: addView(new Float32Array(uvs.flat()), 34962), componentType: 5126, count, type: "VEC2" },
-      { bufferView: addView(Uint16Array.from(triangles.flat()), 34963), componentType: 5123, count: triangles.length * 3, type: "SCALAR" },
-    ],
-    // Shared by every variant, so the browser downloads it once.
-    images: [{ uri: "basic-tshirt-normal.jpg" }],
-    bufferViews,
-    buffers: [{ byteLength }],
-  };
-  const json = Buffer.from(JSON.stringify(document));
-  const jsonChunk = Buffer.concat([json, Buffer.alloc((4 - (json.length % 4)) % 4, " ")]);
-  const header = (...values) => Buffer.from(Uint32Array.from(values).buffer);
-  return Buffer.concat([
-    header(0x46546c67, 2, 12 + 8 + jsonChunk.length + 8 + byteLength),
-    header(jsonChunk.length, 0x4e4f534a), jsonChunk,
-    header(byteLength, 0x004e4942), ...chunks,
-  ]);
-}
+/** Shared by every variant except the T-shirt, so the browser downloads it once. */
+const SHARED_NORMAL = "basic-tshirt-normal.jpg";
+const normalImage = await readFile(new URL(gltf.images[gltf.textures[gltf.materials[primitive.material].normalTexture.index].source].uri, SOURCE));
+const plainGlb = (name, mesh) => writeGlb({
+  generator: "wardrobe build-tops",
+  extras: gltf.asset.extras,
+  meshes: [{ name, ...mesh, material: 0 }],
+  materials: [{ name: "fabric", doubleSided: true, normalTexture: { index: 0 }, pbrMetallicRoughness: { metallicFactor: 0, roughnessFactor: 0.88 } }],
+  textures: [{ source: 0, sampler: 0 }],
+  samplers: [{ magFilter: 9729, minFilter: 9987 }],
+  images: [SHARED_NORMAL],
+});
 
 await mkdir(OUTPUT, { recursive: true });
 const requested = process.argv.slice(2);
 for (const [name, variant] of Object.entries(VARIANTS)) {
   if (requested.length > 0 && !requested.includes(name)) continue;
   const mesh = build(variant);
-  const glb = toGlb(name, mesh);
+  const glb = variant.detailed ? await detailedGlb(name, mesh, normalImage, gltf.asset.extras) : plainGlb(name, mesh);
   await writeFile(new URL(`${name}.glb`, OUTPUT), glb);
   console.log(`${name}.glb: ${(glb.length / 1024).toFixed(0)} KiB, ${mesh.points.length} vertices, ${mesh.triangles.length} triangles`);
 }
-const normalImage = gltf.images[gltf.textures[gltf.materials[primitive.material].normalTexture.index].source].uri;
-await sharp(await readFile(new URL(normalImage, SOURCE))).resize(1024, 1024).jpeg({ quality: 85 }).toFile(new URL("basic-tshirt-normal.jpg", OUTPUT).pathname);
+await sharp(normalImage).resize(1024, 1024).jpeg({ quality: 85 }).toFile(new URL(SHARED_NORMAL, OUTPUT).pathname);
 await copyFile(new URL("license.txt", SOURCE), new URL("basic-tshirt.license.txt", OUTPUT));

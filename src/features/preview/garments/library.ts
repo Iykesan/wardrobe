@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { MeshoptDecoder } from "three/examples/jsm/libs/meshopt_decoder.module.js";
 import { GLTFLoader } from "three/examples/jsm/loaders/GLTFLoader.js";
 import { getGarmentManifest } from "./manifest";
 import { createShoes, type ShoeTemplateId } from "./shoes";
@@ -38,7 +39,7 @@ function createHood(material: THREE.Material) {
 }
 
 async function loadModel(url: string) {
-  const { scene } = await new GLTFLoader().loadAsync(url);
+  const { scene } = await new GLTFLoader().setMeshoptDecoder(MeshoptDecoder).loadAsync(url);
   return scene;
 }
 
@@ -52,9 +53,11 @@ export async function loadGarment(templateId: GarmentTemplateId): Promise<Loaded
     try {
       object = await loadModel(manifest.model);
     } catch (error) {
-      // Only the T-shirt has a stand-in that resembles the real thing.
-      if (templateId !== "wardrope.tshirt") throw error;
-      object = createTShirt();
+      // These have a plainer stand-in that resembles the real thing.
+      if (templateId === "wardrope.tshirt") object = createTShirt();
+      else if (templateId === "wardrope.jeans") object = createBottom(templateId);
+      else if (templateId === "wardrope.sneakers") object = createShoes(templateId);
+      else throw error;
       simplified = true;
     }
   } else if (manifest.slot === "shoes") {
@@ -96,7 +99,7 @@ export function tintGarment(object: THREE.Object3D, color: string) {
 export function disposeGarment(object: THREE.Object3D) {
   object.traverse((child) => { if (child instanceof THREE.Mesh) child.geometry.dispose(); });
   materialsOf(object).forEach((material) => {
-    material.normalMap?.dispose();
+    Object.values(material).forEach((value) => { if (value instanceof THREE.Texture) value.dispose(); });
     material.dispose();
   });
 }

@@ -13,7 +13,7 @@ import { GARMENT_CATALOG, type GarmentSlot } from "./garments/manifest";
 export type { GarmentSlot };
 
 /** Canonical slot order used for deterministic output. */
-export const GARMENT_SLOT_ORDER: readonly GarmentSlot[] = ["top", "bottom", "shoes", "outerwear"];
+export const GARMENT_SLOT_ORDER: readonly GarmentSlot[] = ["head", "top", "bottom", "shoes", "outerwear"];
 
 export const TEMPLATE_SLOTS: Readonly<Record<string, GarmentSlot>> =
   Object.fromEntries(GARMENT_CATALOG.map(({ id, slot }) => [id, slot]));

@@ -1,6 +1,6 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
 
-const CANVAS_NAME = /^Mannequin wearing T-shirt/;
+const CANVAS_NAME = /^Mannequin wearing .*T-shirt/;
 
 async function openPreview(page: Page): Promise<Locator> {
   await page.goto("/preview");
@@ -105,7 +105,7 @@ test("wheel zoom stays within the supported clamp range", async ({ page }) => {
   await page.mouse.move(x, y);
 
   await page.mouse.wheel(0, -2000);
-  expect((await cameraState(canvas)).zoom).toBeCloseTo(1.5, 3);
+  expect((await cameraState(canvas)).zoom).toBeCloseTo(6, 3);
 
   await page.mouse.wheel(0, 4000);
   expect((await cameraState(canvas)).zoom).toBeCloseTo(0.75, 3);
@@ -119,10 +119,10 @@ test("keyboard alternatives orbit, zoom and reset the camera", async ({ page }) 
   await canvas.press("ArrowRight");
   expect((await cameraState(canvas)).azimuth).toBeGreaterThan(start.azimuth + 0.2);
 
-  for (let i = 0; i < 10; i++) await canvas.press("+");
-  expect((await cameraState(canvas)).zoom).toBeCloseTo(1.5, 3);
+  for (let i = 0; i < 14; i++) await canvas.press("+");
+  expect((await cameraState(canvas)).zoom).toBeCloseTo(6, 3);
 
-  for (let i = 0; i < 10; i++) await canvas.press("-");
+  for (let i = 0; i < 16; i++) await canvas.press("-");
   expect((await cameraState(canvas)).zoom).toBeCloseTo(0.75, 3);
 
   await canvas.press("Home");
@@ -130,4 +130,15 @@ test("keyboard alternatives orbit, zoom and reset the camera", async ({ page }) 
   expect(reset.azimuth).toBeCloseTo(0, 2);
   expect(reset.zoom).toBeCloseTo(1, 2);
   await expect(canvas).toHaveAttribute("data-view", "front");
+});
+
+test("look closer frames one part and whole outfit returns", async ({ page }) => {
+  const canvas = await openPreview(page);
+  const closer = page.getByRole("group", { name: "Look closer" });
+  await closer.getByRole("button", { name: "Shoes", exact: true }).click();
+  const shoes = await cameraState(canvas);
+  expect(shoes.zoom).toBeGreaterThan(3);
+  expect(shoes.elevation).toBeLessThan(2);
+  await closer.getByRole("button", { name: "Whole outfit", exact: true }).click();
+  expect((await cameraState(canvas)).zoom).toBeCloseTo(1, 2);
 });
