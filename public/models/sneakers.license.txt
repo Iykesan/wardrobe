@@ -1,0 +1,12 @@
+Model Information:
+* title:	Materials Variants Shoe
+* source:	https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/MaterialsVariantsShoe
+* author:	Shopify
+
+Model License:
+* license type:	CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+* requirements:	Author must be credited. Commercial use is allowed.
+
+Changes: resized for the mannequin, mirrored into a pair, textures reduced, and the parts that change color between the source's variants made neutral so they can take any color.
+
+(c) 2021 Shopify. "Materials Variants Shoe" is licensed under CC-BY-4.0.

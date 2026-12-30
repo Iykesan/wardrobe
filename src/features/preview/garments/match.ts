@@ -4,7 +4,8 @@ import type { GarmentTemplateId } from "@/shared/types/wardrobe";
 
 // Checked in order, so "jean jacket" is a jacket and "sweatpants" are trousers.
 const KEYWORDS: [RegExp, GarmentTemplateId | null][] = [
-  [/\b(hats?|caps?|beanies?|bags?|backpacks?|totes?|belts?|jewel\w*|necklaces?|earrings?|scar(f|ves)|gloves?|socks?|neckties?|accessor\w*)\b/, null],
+  [/\b(baseball caps?|snapbacks?|caps?(?![- ](?:sleeve|toe))|hats?)\b/, "wardrope.cap"],
+  [/\b(beanies?|bags?|backpacks?|totes?|belts?|jewel\w*|necklaces?|earrings?|scar(f|ves)|gloves?|socks?|neckties?|accessor\w*)\b/, null],
   [/\b(dress(es)?|jumpsuits?|overalls)\b/, null],
   [/\b(coats?|overcoats?|raincoats?|trench\w*|parkas?)\b/, "wardrope.coat"],
   [/\b(jackets?|blazers?|bombers?|windbreakers?|cardigans?|outerwear)\b/, "wardrope.jacket"],

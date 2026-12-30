@@ -20,7 +20,19 @@ Every top and outer layer is reshaped from "Basic T-Shirt" by MadeByYeshe (see `
 npx tsx scripts/asset-pipeline/build-tops.mjs [variant ...]
 ```
 
-The script scales the source mesh to the mannequin, lowers and lengthens the sleeves, adjusts the hem, opens the front of jackets and coats, and pushes the cloth outside the body and trousers. Run it again after changing `mannequin.ts` or `trousers.ts`.
+The script scales the source mesh to the mannequin, lowers and lengthens the sleeves, adjusts the hem, opens the front of jackets and coats, and pushes the cloth outside the body and trousers. Run it again after changing `mannequin.ts`, `trousers.ts` or the jeans. Build variants at the same time to save a few minutes.
+
+The T-shirt also gets a ribbed collar, folds, stitched hems and a knit texture from `tshirt-details.mjs`.
+
+## Jeans, cap and sneakers
+
+```sh
+npx tsx scripts/asset-pipeline/build-jeans.mjs
+npx tsx scripts/asset-pipeline/build-cap.mjs
+npx tsx scripts/asset-pipeline/build-sneakers.mjs path/to/MaterialsVariantsShoe.glb
+```
+
+The jeans and cap are described entirely in their scripts, which refuse to write a model the body would show through. The sneakers script needs the source model named in `ASSET_AUDIT.md`. `parts.mjs` holds the shared stitches and cloth, and `glb.mjs` writes and compresses the files (meshopt and WebP, both decoded by Three.js in the browser).
 
 ## Earlier T-shirt candidate, not used
 

@@ -16,6 +16,7 @@ export const GARMENT_TEMPLATE_IDS = [
   "wardrope.trousers", "wardrope.jeans", "wardrope.wide-leg-pants", "wardrope.shorts", "wardrope.skirt",
   "wardrope.sneakers", "wardrope.boots", "wardrope.flats", "wardrope.sandals",
   "wardrope.jacket", "wardrope.coat",
+  "wardrope.cap",
 ] as const;
 export type GarmentTemplateId = (typeof GARMENT_TEMPLATE_IDS)[number];
 export type WardrobeRepresentation = {

@@ -90,6 +90,9 @@ export function createMannequin() {
       [.24,.165,.37,.16],[.34,.13,.22,.055],[.48,.115,.145,0],
     ]);
     foot.position.x = side * .37;
+    // Hidden inside the foot; seen only where a shoe takes the foot's place.
+    const ankle = part(`${label}.ankle`, [[.14,.085,.1,0],[.28,.1,.12,0],[.36,.139,.159,0]]);
+    ankle.position.x = side * .37;
   }
   model.userData.regions = regions;
   return model;

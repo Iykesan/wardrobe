@@ -111,7 +111,7 @@ test("clothes from the wardrobe can be chosen, put on and taken off", async ({ p
 
 test("every example garment can be put on without owning anything", async ({ page }) => {
   await page.goto("/preview");
-  for (const [slot, count] of [["Tops", 4], ["Bottoms", 5], ["Shoes", 4], ["Outerwear", 2]] as const) {
+  for (const [slot, count] of [["Headwear", 1], ["Tops", 4], ["Bottoms", 5], ["Shoes", 4], ["Outerwear", 2]] as const) {
     const choices = closet(page, slot).getByRole("button");
     await expect(choices).toHaveCount(count + 1);
     for (let i = 1; i <= count; i++) {
